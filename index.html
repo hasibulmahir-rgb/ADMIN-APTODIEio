@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>APTODIE.io - Admin Panel</title>
+    
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            getDocs, 
+            doc, 
+            updateDoc,
+            deleteDoc,
+            addDoc,
+            query,
+            orderBy,
+            where,
+            increment
+        } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBAlAUoumhifs0k3kWctgkBvK1Gg4n0hI0",
+            authDomain: "aptode-io.firebaseapp.com",
+            projectId: "aptode-io",
+            storageBucket: "aptode-io.firebasestorage.app",
+            messagingSenderId: "453215942141",
+            appId: "1:453215942141:web:702baf6938292d48f5d594",
+            measurementId: "G-4H0W4JH5Y6"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // Make available globally
+        window.fbAuth = auth;
+        window.fbDb = db;
+        window.fbSignIn = signInWithEmailAndPassword;
+        window.fbSignOut = signOut;
+        window.fbGetDocs = getDocs;
+        window.fbCollection = collection;
+        window.fbDoc = doc;
+        window.fbUpdateDoc = updateDoc;
+        window.fbDeleteDoc = deleteDoc;
+        window.fbAddDoc = addDoc;
+        window.fbQuery = query;
+        window.fbOrderBy = orderBy;
+        window.fbWhere = where;
+        window.fbIncrement = increment;
+
+        console.log("Firebase initialized successfully");
+
+        onAuthStateChanged(auth, (user) => {
+            console.log("Auth state changed:", user);
+            if (user && user.email === "admin@aptodie.com") {
+                document.getElementById('loginPage').style.display = 'none';
+                document.getElementById('adminPanel').style.display = 'flex';
+                loadAllData();
+            } else {
+                document.getElementById('loginPage').style.display = 'flex';
+                document.getElementById('adminPanel').style.display = 'none';
+            }
+        });
+
+    </script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        :root {
+            --primary-dark: #1a2332;
+            --primary-medium: #283142;
+            --primary-light: #364153;
+            --accent-blue: #3498db;
+            --accent-blue-light: #5dade2;
+            --text-light: #f8f9fa;
+            --text-gray: #bdc3c7;
+            --success: #2ecc71;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+            --card-bg: #ffffff;
+            --card-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+            --card-shadow-hover: 0 12px 40px rgba(0, 0, 0, 0.12);
+            --sidebar-width: 280px;
+            --header-height: 80px;
+            --border-radius: 12px;
+            --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        body {
+            background-color: #f5f7fa;
+            min-height: 100vh;
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        .login-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary-medium) 100%);
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-container::before {
+            content: '';
+            position: absolute;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 70%);
+            animation: float 15s infinite linear;
+        }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        .login-box {
+            background: white;
+            padding: 50px 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            width: 100%;
+            max-width: 450px;
+            position: relative;
+            z-index: 1;
+            transition: var(--transition);
+        }
+
+        .login-box:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 25px 70px rgba(0,0,0,0.2);
+        }
+
+        .login-title {
+            text-align: center;
+            margin-bottom: 40px;
+            color: var(--primary-dark);
+            font-size: 32px;
+            font-weight: 700;
+            position: relative;
+        }
+
+        .login-title::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 4px;
+            background: var(--accent-blue);
+            border-radius: 2px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #555;
+            font-size: 15px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 15px 20px;
+            border: 2px solid #eef2f7;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: var(--transition);
+            background: #fafbfc;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            background: white;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 16px;
+            background: var(--accent-blue);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: 0.5s;
+        }
+
+        .login-btn:hover {
+            background: var(--accent-blue-light);
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(52, 152, 219, 0.3);
+        }
+
+        .login-btn:hover::before {
+            left: 100%;
+        }
+
+        /* Admin Panel Layout */
+        .admin-container {
+            display: flex;
+            min-height: 100vh;
+            background-color: #f5f7fa;
+        }
+
+        /* Sidebar */
+        .admin-sidebar {
+            width: var(--sidebar-width);
+            background: var(--primary-dark);
+            color: var(--text-light);
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            overflow-y: auto;
+            box-shadow: 5px 0 15px rgba(0, 0, 0, 0.1);
+            z-index: 100;
+            transition: var(--transition);
+        }
+
+        .sidebar-header {
+            padding: 30px 25px;
+            border-bottom: 1px solid var(--primary-light);
+            text-align: center;
+            background: rgba(0, 0, 0, 0.1);
+        }
+
+        .sidebar-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text-light);
+            margin-bottom: 5px;
+        }
+
+        .sidebar-subtitle {
+            font-size: 13px;
+            color: var(--text-gray);
+            letter-spacing: 1px;
+        }
+
+        .sidebar-nav {
+            padding: 25px 0;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            padding: 16px 25px;
+            color: var(--text-gray);
+            text-decoration: none;
+            transition: var(--transition);
+            cursor: pointer;
+            border-left: 4px solid transparent;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .nav-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+            transition: 0.5s;
+        }
+
+        .nav-item:hover {
+            background: var(--primary-medium);
+            color: var(--text-light);
+        }
+
+        .nav-item:hover::before {
+            left: 100%;
+        }
+
+        .nav-item.active {
+            background: var(--primary-medium);
+            color: var(--text-light);
+            border-left-color: var(--accent-blue);
+        }
+
+        .nav-icon {
+            margin-right: 15px;
+            font-size: 20px;
+            width: 24px;
+            text-align: center;
+            filter: brightness(0) invert(0.8);
+            transition: var(--transition);
+        }
+
+        .nav-item.active .nav-icon,
+        .nav-item:hover .nav-icon {
+            filter: brightness(0) invert(1);
+        }
+
+        /* Main Content */
+        .admin-main {
+            flex: 1;
+            margin-left: var(--sidebar-width);
+            min-height: 100vh;
+        }
+
+        .admin-header {
+            background: white;
+            height: var(--header-height);
+            padding: 0 35px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.05);
+            position: sticky;
+            top: 0;
+            z-index: 99;
+        }
+
+        .header-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--primary-dark);
+            position: relative;
+        }
+
+        .header-title::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 40px;
+            height: 3px;
+            background: var(--accent-blue);
+            border-radius: 2px;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+        }
+
+        .user-name {
+            margin-right: 20px;
+            color: var(--primary-dark);
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .logout-btn {
+            background: var(--danger);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .logout-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: 0.5s;
+        }
+
+        .logout-btn:hover {
+            background: #c0392b;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.3);
+        }
+
+        .logout-btn:hover::before {
+            left: 100%;
+        }
+
+        .logout-icon {
+            margin-right: 8px;
+            filter: brightness(0) invert(1);
+        }
+
+        /* Content Area */
+        .content-area {
+            padding: 35px;
+        }
+
+        .section-title {
+            font-size: 28px;
+            margin-bottom: 30px;
+            color: var(--primary-dark);
+            font-weight: 700;
+            position: relative;
+            display: inline-block;
+        }
+
+        .section-title::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 0;
+            width: 50px;
+            height: 4px;
+            background: var(--accent-blue);
+            border-radius: 2px;
+        }
+
+        /* Stats Cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: var(--border-radius);
+            box-shadow: var(--card-shadow);
+            display: flex;
+            align-items: center;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 5px;
+            height: 100%;
+            background: var(--accent-blue);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-8px);
+            box-shadow: var(--card-shadow-hover);
+        }
+
+        .stat-icon-container {
+            width: 70px;
+            height: 70px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 20px;
+            background: rgba(52, 152, 219, 0.1);
+        }
+
+        .stat-icon {
+            width: 32px;
+            height: 32px;
+            filter: brightness(0) invert(0.3);
+        }
+
+        .stat-content {
+            flex: 1;
+        }
+
+        .stat-number {
+            font-size: 32px;
+            font-weight: 800;
+            color: var(--primary-dark);
+            margin-bottom: 5px;
+            line-height: 1;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        /* Data Cards */
+        .data-card {
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: var(--card-shadow);
+            margin-bottom: 30px;
+            overflow: hidden;
+            transition: var(--transition);
+        }
+
+        .data-card:hover {
+            box-shadow: var(--card-shadow-hover);
+        }
+
+        .card-header {
+            padding: 25px 30px;
+            border-bottom: 1px solid #f1f3f4;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(248, 249, 250, 0.7);
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--primary-dark);
+            position: relative;
+            display: inline-block;
+        }
+
+        .card-title::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 30px;
+            height: 3px;
+            background: var(--accent-blue);
+            border-radius: 2px;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .data-table {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        .data-table table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 800px;
+        }
+
+        .data-table th {
+            background: #f8f9fa;
+            padding: 18px 25px;
+            text-align: left;
+            font-weight: 700;
+            color: var(--primary-dark);
+            border-bottom: 1px solid #dee2e6;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .data-table td {
+            padding: 18px 25px;
+            border-bottom: 1px solid #f1f3f4;
+            font-size: 15px;
+        }
+
+        .data-table tr {
+            transition: var(--transition);
+        }
+
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: 0.5s;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn-sm {
+            padding: 10px 16px;
+            font-size: 14px;
+        }
+
+        .btn-primary {
+            background: var(--accent-blue);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-blue-light);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.3);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #27ae60;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(46, 204, 113, 0.3);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c0392b;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.3);
+        }
+
+        .btn-warning {
+            background: var(--warning);
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #e67e22;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(243, 156, 18, 0.3);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(108, 117, 125, 0.3);
+        }
+
+        .btn-icon {
+            margin-right: 8px;
+            filter: brightness(0) invert(1);
+            width: 16px;
+            height: 16px;
+        }
+
+        /* Form Elements */
+        .search-box {
+            margin-bottom: 25px;
+            position: relative;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 15px 20px 15px 50px;
+            border: 2px solid #eef2f7;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: var(--transition);
+            background: #fafbfc;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            background: white;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 18px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #666;
+            filter: brightness(0) invert(0.5);
+            width: 18px;
+            height: 18px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 20px;
+        }
+
+        .form-full {
+            grid-column: 1 / -1;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #555;
+            font-size: 15px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 15px 20px;
+            border: 2px solid #eef2f7;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: var(--transition);
+            background: #fafbfc;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            background: white;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+        }
+
+        /* Status Badges */
+        .status-badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            display: inline-block;
+            letter-spacing: 0.5px;
+        }
+
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-completed {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        /* Messages */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-size: 16px;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 18px 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            border-left: 5px solid var(--danger);
+            font-weight: 500;
+        }
+
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 18px 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            border-left: 5px solid var(--success);
+            font-weight: 500;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: white;
+            padding: 35px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 550px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.2);
+            transform: translateY(20px);
+            opacity: 0;
+            animation: modalAppear 0.3s forwards;
+        }
+
+        @keyframes modalAppear {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .modal-title {
+            margin-bottom: 25px;
+            color: var(--primary-dark);
+            font-size: 22px;
+            font-weight: 700;
+            position: relative;
+            display: inline-block;
+        }
+
+        .modal-title::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 0;
+            width: 40px;
+            height: 3px;
+            background: var(--accent-blue);
+            border-radius: 2px;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 25px;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .admin-sidebar {
+                width: 240px;
+            }
+            
+            .admin-main {
+                margin-left: 240px;
+            }
+        }
+
+        @media (max-width: 992px) {
+            .admin-sidebar {
+                width: 80px;
+                overflow: visible;
+            }
+            
+            .sidebar-header .sidebar-title,
+            .sidebar-subtitle,
+            .nav-item span {
+                display: none;
+            }
+            
+            .nav-item {
+                justify-content: center;
+                padding: 18px;
+            }
+            
+            .nav-icon {
+                margin-right: 0;
+                font-size: 22px;
+            }
+            
+            .admin-main {
+                margin-left: 80px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .admin-header {
+                padding: 0 20px;
+                height: 70px;
+            }
+            
+            .content-area {
+                padding: 20px;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+            
+            .card-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 15px;
+            }
+            
+            .card-actions {
+                width: 100%;
+                justify-content: flex-end;
+            }
+            
+            .user-name {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Page -->
+    <div id="loginPage" class="login-container">
+        <div class="login-box">
+            <h1 class="login-title">APTODIE Admin</h1>
+            <div id="loginError" class="error-message" style="display: none;"></div>
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input type="email" id="adminEmail" class="form-input" value="admin@aptodie.com">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Password</label>
+                <input type="password" id="adminPassword" class="form-input" value="12345678">
+            </div>
+            <button class="login-btn" id="loginBtn">Login to Dashboard</button>
+        </div>
+    </div>
+
+    <!-- Admin Panel -->
+    <div id="adminPanel" class="admin-container" style="display: none;">
+        <!-- Sidebar -->
+        <div class="admin-sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">APTODIE</div>
+                <div class="sidebar-subtitle">ADMIN PANEL</div>
+            </div>
+            <div class="sidebar-nav">
+                <div class="nav-item active" data-tab="dashboard">
+                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTMgMTNoOXY5SDN6bTAgOGg5di0zSDN6TTMgNXY2aDlWNXptMTEgNGg3djhoLTd6bTAgMTFoN3YtM2gtN3ptMC03aDd2M2gtN3oiLz48L3N2Zz4=" class="nav-icon" alt="Dashboard">
+                    <span>Dashboard</span>
+                </div>
+                <div class="nav-item" data-tab="users">
+                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE2IDRjMS4xIDAgMiAuOSAyIDJzLS45IDItMiAyLTItLjktMi0yIC45LTIgMi0yem0tNCAxMGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6bTAgNGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6bTAgNGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6TTYgNGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6bTAgNGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6bTAgNGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6bTAgNGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6Ii8+PC9zdmc+" class="nav-icon" alt="Users">
+                    <span>Users</span>
+                </div>
+                <div class="nav-item" data-tab="tasks">
+                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE5IDNINWMtMS4xIDAtMiAuOS0yIDJ2MTRjMCAxLjEuOSAyIDIgMmgxNGMxLjEgMCAyLS45IDItMlY1YzAtMS4xLS45LTItMi0yem0tMi41IDEyaC03Yy0uMyAwLS41LS4yLS41LS41cz4uMi0uNS41LSVoN2MuMyAwIC41LjIuNS41cy0uMi41LS41LjV6bTAtNGgtN2MtLjMgMC0uNS0uMi0uNS0uNXMuMi0uNS41LS41aDdjLjMgMCAuNS4yLjUuNXMtLjIuNS0uNS41em0wLTRoLTdjLS4zIDAtLjUtLjItLjUtLjVzLjItLjUuNS0uNWg3Yy4zIDAgLjUuMi41LjVzLS4yLjUtLjUuNXoiLz48L3N2Zz4=" class="nav-icon" alt="Tasks">
+                    <span>Tasks</span>
+                </div>
+                <div class="nav-item" data-tab="activities">
+                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEyczQuNDggMTAgMTAgMTAgMTAtNC40OCAxMC0xMFMxNy41MiAyIDEyIDJ6bTEgMTVoLTJ2LTZoMnY2em0wLThoLTJWN2gydjJ6Ii8+PC9zdmc+" class="nav-icon" alt="Activities">
+                    <span>Activities</span>
+                </div>
+                <div class="nav-item" data-tab="withdrawals">
+                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTIwIDhIN3YyaDEzYzAgMi4yMS0xLjc5IDQtNCA0aC0xYy0uNTUgMC0xIC40NS0xIDFzLjQ1IDEgMSAxaDFjMy4zMSAwIDYtMi42OSA2LTZWN3Yxem0tMTEtNWMwIC41NS0uNDUgMS0xIDFINWMtMS4xIDAtMiAuOS0yIDJ2MmMwIC41NS40NSAxIDEgMXMxLS40NSAxLTFWN2g0Yy41NSAwIDEtLjQ1IDEtMXptLTUgOWMtLjU1IDAtMS0uNDUtMS0xdi0yYzAtLjU1LjQ1LTEgMS0xczEgLjQ1IDEgMXYyYzAgLjU1LS40NSAxLTEgMXptMi00SDVjLS41NSAwLTEtLjQ1LTEtMXMuNDUtMSAxLTFoMWMuNTUgMCAxIC40NSAxIDFzLS40NSAxLTEgMXptNC0xYzAtLjU1LjQ1LTEgMS0xaDFjLjU1IDAgMSAuNDUgMSAxcy0uNDUgMS0xIDFoLTFjLS41NSAwLTEtLjQ1LTEtMXptMiAxMWMtLjU1IDAtMS0uNDUtMS0xdi0yYzAtLjU1LjQ1LTEgMS0xczEgLjQ1IDEgMXYyYzAgLjU1LS40NSAxLTEgMXptLTQgMGMtLjU1IDAtMS0uNDUtMS0xdi0yYzAtLjU1LjQ1LTEgMS0xczEgLjQ1IDEgMXYyYzAgLjU1LS40NSAxLTEgMXptLTQtMGMtLjU1IDAtMS0uNDUtMS0xdi0yYzAtLjU1LjQ1LTEgMS0xczEgLjQ1IDEgMXYyYzAgLjU1LS40NSAxLTEgMXptLTQgMGMtLjU1IDAtMS0uNDUtMS0xdi0yYzAtLjU1LjQ1LTEgMS0xczEgLjQ1IDEgMXYyYzAgLjU1LS40NSAxLTEgMXoiLz48L3N2Zz4=" class="nav-icon" alt="Withdrawals">
+                    <span>Withdrawals</span>
+                </div>
+                <div class="nav-item" data-tab="addTask">
+                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE5IDEzaC02djZoLTJ2LTZINXYtMmg2VjVoMnY2aDZ2MnoiLz48L3N2Zz4=" class="nav-icon" alt="Add Task">
+                    <span>Add Task</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="admin-main">
+            <!-- Header -->
+            <div class="admin-header">
+                <h1 class="header-title" id="pageTitle">Dashboard Overview</h1>
+                <div class="user-info">
+                    <span class="user-name">Admin User</span>
+                    <button class="logout-btn" id="logoutBtn">
+                        <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE3IDdsLTEuNDEgMS40MUwxOC4xNyAxMU04IHYyaDEwLjE3bC0yLjU4IDIuNTlMMTcgMTdsNS01LTUtNU04IDVIMnYxNGg2di0ySDRWN2g0eiIvPjwvc3ZnPg==" class="logout-icon" alt="Logout">
+                        Logout
+                    </button>
+                </div>
+            </div>
+
+            <!-- Content Area -->
+            <div class="content-area">
+                <!-- Dashboard Section -->
+                <div id="dashboard" class="content-section active">
+                    <h2 class="section-title">Dashboard Overview</h2>
+                    <div id="dashboardError" class="error-message" style="display: none;"></div>
+                    
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-icon-container">
+                                <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE2IDRjMS4xIDAgMiAuOSAyIDJzLS45IDItMiAyLTItLjktMi0yIC45LTIgMi0yem0tNCAxMGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6bTAgNGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6bTAgNGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6TTYgNGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6bTAgNGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6bTAgNGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6bTAgNGMxLjEgMCAyIC45IDIgMnMtLjkgMi0yIDItMi0uOS0yLTIgLjktMiAyLTJ6Ii8+PC9zdmc+" class="stat-icon" alt="Users">
+                            </div>
+                            <div class="stat-content">
+                                <div class="stat-number" id="totalUsers">0</div>
+                                <div class="stat-label">Total Users</div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon-container">
+                                <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEyczQuNDggMTAgMTAgMTAgMTAtNC40OCAxMC0xMFMxNy41MiAyIDEyIDJ6bTEgMTVoLTJ2LTZoMnY2em0wLThoLTJWN2gydjJ6Ii8+PC9zdmc+" class="stat-icon" alt="Balance">
+                            </div>
+                            <div class="stat-content">
+                                <div class="stat-number" id="totalBalance">$0.00</div>
+                                <div class="stat-label">Total Balance</div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon-container">
+                                <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE2IDZMMTAgMTIgMTYgMTggMTQgMjBsLTYtNiA2LTZ6Ii8+PC9zdmc+" class="stat-icon" alt="Earned">
+                            </div>
+                            <div class="stat-content">
+                                <div class="stat-number" id="totalEarned">$0.00</div>
+                                <div class="stat-label">Total Earned</div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon-container">
+                                <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE5IDNINWMtMS4xIDAtMiAuOS0yIDJ2MTRjMCAxLjEuOSAyIDIgMmgxNGMxLjEgMCAyLS45IDItMlY1YzAtMS4xLS45LTItMi0yem0tMi41IDEyaC03Yy0uMyAwLS41LS4yLS41LS41cz4uMi0uNS41LSVoN2MuMyAwIC41LjIuNS41cy0uMi41LS41LjV6bTAtNGgtN2MtLjMgMC0uNS0uMi0uNS0uNXMuMi0uNS41LS41aDdjLjMgMCAuNS4yLjUuNXMtLjIuNS0uNS41em0wLTRoLTdjLS4zIDAtLjUtLjItLjUtLjVzLjItLjUuNS0uNWg3Yy4zIDAgLjUuMi41LjVzLS4yLjUtLjUuNXoiLz48L3N2Zz4=" class="stat-icon" alt="Tasks">
+                            </div>
+                            <div class="stat-content">
+                                <div class="stat-number" id="activeTasks">0</div>
+                                <div class="stat-label">Active Tasks</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="data-card">
+                        <div class="card-header">
+                            <h3 class="card-title">Recent Activities</h3>
+                            <div class="card-actions">
+                                <button class="btn btn-primary btn-sm" onclick="loadActivities()">
+                                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE3LjY1IDYuMzVDMTYuMiA0LjkgMTQuMjEgNCAxMiA0IDcuNTggNCA0IDcuNTggNCAxMnMzLjU4IDggOCA4IDgtMy41OCA4LTBjMC0yLjIxLS45LTQuMi0yLjM1LTUuNjVsLTEuNDIgMS40MkMxNy44NyAxMC4yMyAxOCAxMS4xIDE4IDEyYzAgMy4zMS0yLjY5IDYtNiA2cy02LTIuNjktNi02IDIuNjktNiA2LTZjMS4xIDAgMi4xMS4zIDIuOTQuNzhsLTEuNzIgMS43Mmg1VjNsLTIuMzUgMi4zNXoiLz48L3N2Zz4=" class="btn-icon" alt="Refresh">
+                                    Refresh
+                                </button>
+                            </div>
+                        </div>
+                        <div class="data-table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>User</th>
+                                        <th>Activity</th>
+                                        <th>Reward</th>
+                                        <th>Date</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recentActivities">
+                                    <tr><td colspan="5" class="loading">Loading activities...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Users Section -->
+                <div id="users" class="content-section">
+                    <h2 class="section-title">User Management</h2>
+                    <div id="usersError" class="error-message" style="display: none;"></div>
+                    
+                    <div class="search-box">
+                        <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE1LjUgMTRoLS43OWwtLjI4LS4yN0MxNS40MSAxMi41OSAxNiAxMS4xMSAxNiA5LjUgMTYgNS45MSAxMy4wOSAzIDkuNSAzUzMgNS45MSAzIDkuNSA1LjkxIDE2IDkuNSAxNmMxLjYxIDAgMy4wOS0uNTkgNC4yMy0xLjU3bC4yNy4yOHYuNzlsNSA0Ljk5TDIwLjQ5IDE5bC00Ljk5LTV6bS02IDBDNy4wMSAxNCA1IDExLjk5IDUgOS41UzcuMDEgNSA5LjUgNSAxNCA3LjAxIDE0IDkuNSAxMS45OSAxNCA5LjUgMTR6Ii8+PC9zdmc+" class="search-icon" alt="Search">
+                        <input type="text" id="userSearch" class="search-input" placeholder="Search users by email or name...">
+                    </div>
+
+                    <div class="data-card">
+                        <div class="card-header">
+                            <h3 class="card-title">All Users</h3>
+                            <div class="card-actions">
+                                <button class="btn btn-primary btn-sm" onclick="loadUsers()">
+                                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE3LjY1IDYuMzVDMTYuMiA0LjkgMTQuMjEgNCAxMiA0IDcuNTggNCA0IDcuNTggNCAxMnMzLjU4IDggOCA4IDgtMy41OCA4LThjMC0yLjIxLS45LTQuMi0yLjM1LTUuNjVsLTEuNDIgMS40MkMxNy44NyAxMC4yMyAxOCAxMS4xIDE4IDEyYzAgMy4zMS0yLjY5IDYtNiA2cy02LTIuNjktNi02IDIuNjktNiA2LTZjMS4xIDAgMi4xMS4zIDIuOTQuNzhsLTEuNzIgMS43Mmg1VjNsLTIuMzUgMi4zNXoiLz48L3N2Zz4=" class="btn-icon" alt="Refresh">
+                                    Refresh
+                                </button>
+                            </div>
+                        </div>
+                        <div class="data-table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>User ID</th>
+                                        <th>Username</th>
+                                        <th>Email</th>
+                                        <th>Balance</th>
+                                        <th>Total Earned</th>
+                                        <th>Tasks Completed</th>
+                                        <th>Joined Date</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usersTable">
+                                    <tr><td colspan="8" class="loading">Loading users...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tasks Section -->
+                <div id="tasks" class="content-section">
+                    <h2 class="section-title">Task Management</h2>
+                    <div id="tasksError" class="error-message" style="display: none;"></div>
+                    
+                    <div class="data-card">
+                        <div class="card-header">
+                            <h3 class="card-title">All Tasks</h3>
+                            <div class="card-actions">
+                                <button class="btn btn-primary" onclick="openAddTaskModal()">
+                                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE5IDEzaC02djZoLTJ2LTZINXYtMmg2VjVoMnY2aDZ2MnoiLz48L3N2Zz4=" class="btn-icon" alt="Add">
+                                    Add New Task
+                                </button>
+                                <button class="btn btn-primary btn-sm" onclick="loadTasks()">
+                                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE3LjY1IDYuMzVDMTYuMiA0LjkgMTQuMjEgNCAxMiA0IDcuNTggNCA0IDcuNTggNCAxMnMzLjU4IDggOCA4IDgtMy41OCA4LThjMC0yLjIxLS45LTQuMi0yLjM1LTUuNjVsLTEuNDIgMS40MkMxNy44NyAxMC4yMyAxOCAxMS4xIDE4IDEyYzAgMy4zMS0yLjY5IDYtNiA2cy02LTIuNjktNi02IDIuNjktNiA2LTZjMS4xIDAgMi4xMS4zIDIuOTQuNzhsLTEuNzIgMS43Mmg1VjNsLTIuMzUgMi4zNXoiLz48L3N2Zz4=" class="btn-icon" alt="Refresh">
+                                    Refresh
+                                </button>
+                            </div>
+                        </div>
+                        <div class="data-table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Title</th>
+                                        <th>Description</th>
+                                        <th>Category</th>
+                                        <th>Reward</th>
+                                        <th>Time</th>
+                                        <th>URL</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tasksTable">
+                                    <tr><td colspan="8" class="loading">Loading tasks...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Activities Section -->
+                <div id="activities" class="content-section">
+                    <h2 class="section-title">All Activities</h2>
+                    <div id="activitiesError" class="error-message" style="display: none;"></div>
+                    
+                    <div class="search-box">
+                        <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE1LjUgMTRoLS43OWwtLjI4LS4yN0MxNS40MSAxMi41OSAxNiAxMS4xMSAxNiA5LjUgMTYgNS45MSAxMy4wOSAzIDkuNSAzUzMgNS45MSAzIDkuNSA1LjkxIDE2IDkuNSAxNmMxLjYxIDAgMy4wOS0uNTkgNC4yMy0xLjU3bC4yNy4yOHYuNzlsNSA0Ljk5TDIwLjQ5IDE5bC00Ljk5LTV6bS02IDBDNy4wMSAxNCA1IDExLjk5IDUgOS41UzcuMDEgNSA5LjUgNSAxNCA3LjAxIDE0IDkuNSAxMS45OSAxNCA5LjUgMTR6Ii8+PC9zdmc+" class="search-icon" alt="Search">
+                        <input type="text" id="activitySearch" class="search-input" placeholder="Search activities...">
+                    </div>
+
+                    <div class="data-card">
+                        <div class="card-header">
+                            <h3 class="card-title">Activity Log</h3>
+                            <div class="card-actions">
+                                <button class="btn btn-primary btn-sm" onclick="loadActivities()">
+                                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE3LjY1IDYuMzVDMTYuMiA0LjkgMTQuMjEgNCAxMiA0IDcuNTggNCA0IDcuNTggNCAxMnMzLjU4IDggOCA4IDgtMy41OCA4LThjMC0yLjIxLS45LTQuMi0yLjM1LTUuNjVsLTEuNDIgMS40MkMxNy44NyAxMC4yMyAxOCAxMS4xIDE4IDEyYzAgMy4zMS0yLjY5IDYtNiA2cy02LTIuNjstNi02IDIuNjktNiA2LTZjMS4xIDAgMi4xMS4zIDIuOTQuNzhsLTEuNzIgMS43Mmg1VjNsLTIuMzUgMi4zNXoiLz48L3N2Zz4=" class="btn-icon" alt="Refresh">
+                                    Refresh
+                                </button>
+                            </div>
+                        </div>
+                        <div class="data-table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>User</th>
+                                        <th>Activity</th>
+                                        <th>Reward</th>
+                                        <th>Date</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="activitiesTable">
+                                    <tr><td colspan="5" class="loading">Loading activities...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Withdrawals Section -->
+                <div id="withdrawals" class="content-section">
+                    <h2 class="section-title">Withdrawal Requests</h2>
+                    <div id="withdrawalsError" class="error-message" style="display: none;"></div>
+
+                    <div class="data-card">
+                        <div class="card-header">
+                            <h3 class="card-title">Pending Withdrawals</h3>
+                            <div class="card-actions">
+                                <button class="btn btn-primary btn-sm" onclick="loadWithdrawals()">
+                                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE3LjY1IDYuMzVDMTYuMiA0LjkgMTQuMjEgNCAxMiA0IDcuNTggNCA0IDcuNTggNCAxMnMzLjU4IDggOCA4IDgtMy41OCA4LThjMC0yLjIxLS45LTQuMi0yLjM1LTUuNjVsLTEuNDIgMS40MkMxNy44NyAxMC4yMyAxOCAxMS4xIDE4IDEyYzAgMy4zMS0yLjY5IDYtNiA2cy02LTIuNjktNi02IDIuNjktNiA2LTZjMS4xIDAgMi4xMS4zIDIuOTQuNzhsLTEuNzIgMS43Mmg1VjNsLTIuMzUgMi4zNXoiLz48L3N2Zz4=" class="btn-icon" alt="Refresh">
+                                    Refresh
+                                </button>
+                            </div>
+                        </div>
+                        <div class="data-table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>User</th>
+                                        <th>Amount</th>
+                                        <th>Method</th>
+                                        <th>Account Details</th>
+                                        <th>Request Date</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="withdrawalsTable">
+                                    <tr><td colspan="7" class="loading">Loading withdrawals...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Add Task Section -->
+                <div id="addTask" class="content-section">
+                    <h2 class="section-title">Add New Task</h2>
+                    <div id="addTaskError" class="error-message" style="display: none;"></div>
+                    <div id="addTaskSuccess" class="success-message" style="display: none;"></div>
+                    
+                    <div class="data-card">
+                        <div class="card-header">
+                            <h3 class="card-title">Task Details</h3>
+                        </div>
+                        <div style="padding: 30px;">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label">Task Title *</label>
+                                    <input type="text" id="taskTitle" class="form-input" placeholder="Enter task title">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label class="form-label">Category *</label>
+                                    <select id="taskCategory" class="form-input">
+                                        <option value="surveys">Surveys</option>
+                                        <option value="signup">Sign Up</option>
+                                        <option value="tasks">Tasks</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-group form-full">
+                                <label class="form-label">Description *</label>
+                                <textarea id="taskDescription" class="form-input" placeholder="Enter task description" rows="3"></textarea>
+                            </div>
+                            
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label">Reward ($) *</label>
+                                    <input type="number" id="taskReward" class="form-input" placeholder="0.00" step="0.01" min="0">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label class="form-label">Time Required *</label>
+                                    <input type="text" id="taskTime" class="form-input" placeholder="e.g., 5-10 min">
+                                </div>
+                            </div>
+                            
+                            <div class="form-group form-full">
+                                <label class="form-label">Task URL *</label>
+                                <input type="url" id="taskUrl" class="form-input" placeholder="https://example.com/task">
+                            </div>
+                            
+                            <button class="btn btn-primary" onclick="addNewTask()">
+                                <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE5IDEzaC02djZoLTJ2LTZINXYtMmg2VjVoMnY2aDZ2MnoiLz48L3N2Zz4=" class="btn-icon" alt="Add">
+                                Add Task
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit User Modal -->
+    <div id="editUserModal" class="modal">
+        <div class="modal-content">
+            <h3 class="modal-title">Edit User</h3>
+            <div id="editUserError" class="error-message" style="display: none;"></div>
+            <div class="form-group">
+                <label class="form-label">Username</label>
+                <input type="text" id="editUsername" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input type="email" id="editEmail" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Balance ($)</label>
+                <input type="number" id="editBalance" class="form-input" step="0.01" min="0">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Total Earned ($)</label>
+                <input type="number" id="editTotalEarned" class="form-input" step="0.01" min="0">
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-primary" onclick="saveUserChanges()">Save Changes</button>
+                <button class="btn btn-secondary" onclick="closeEditUserModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let allUsers = [];
+        let allTasks = [];
+        let allActivities = [];
+        let allWithdrawals = [];
+        let currentEditingUserId = null;
+
+        // Login functionality
+        document.getElementById('loginBtn').addEventListener('click', async () => {
+            const email = document.getElementById('adminEmail').value;
+            const password = document.getElementById('adminPassword').value;
+            const errorDiv = document.getElementById('loginError');
+            
+            try {
+                errorDiv.style.display = 'none';
+                await window.fbSignIn(window.fbAuth, email, password);
+            } catch (error) {
+                errorDiv.textContent = 'Login failed: ' + error.message;
+                errorDiv.style.display = 'block';
+                console.error('Login error:', error);
+            }
+        });
+
+        // Logout functionality
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            try {
+                await window.fbSignOut(window.fbAuth);
+                location.reload();
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        });
+
+        // Navigation
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                document.querySelectorAll('.content-section').forEach(section => {
+                    section.classList.remove('active');
+                });
+                
+                item.classList.add('active');
+                const tabId = item.getAttribute('data-tab');
+                document.getElementById(tabId).classList.add('active');
+                
+                // Update page title
+                document.getElementById('pageTitle').textContent = item.querySelector('span').textContent;
+                
+                if (tabId === 'users') loadUsers();
+                if (tabId === 'tasks') loadTasks();
+                if (tabId === 'activities') loadActivities();
+                if (tabId === 'withdrawals') loadWithdrawals();
+            });
+        });
+
+        // Load all data
+        async function loadAllData() {
+            console.log("Loading all data...");
+            await loadUsers();
+            await loadTasks();
+            await loadActivities();
+            await loadWithdrawals();
+        }
+
+        // Load users with better error handling
+        async function loadUsers() {
+            const usersTable = document.getElementById('usersTable');
+            const errorDiv = document.getElementById('usersError');
+            
+            try {
+                usersTable.innerHTML = '<tr><td colspan="8" class="loading">Loading users...</td></tr>';
+                errorDiv.style.display = 'none';
+
+                const querySnapshot = await window.fbGetDocs(window.fbCollection(window.fbDb, "users"));
+                allUsers = [];
+                let totalBalance = 0;
+                let totalEarned = 0;
+                
+                querySnapshot.forEach((doc) => {
+                    const userData = doc.data();
+                    userData.id = doc.id;
+                    allUsers.push(userData);
+                    
+                    // Calculate totals
+                    totalBalance += parseFloat(userData.balance || 0);
+                    totalEarned += parseFloat(userData.totalEarned || 0);
+                });
+
+                // Update dashboard stats
+                document.getElementById('totalUsers').textContent = allUsers.length;
+                document.getElementById('totalBalance').textContent = '$' + totalBalance.toFixed(2);
+                document.getElementById('totalEarned').textContent = '$' + totalEarned.toFixed(2);
+
+                // Render users table
+                renderUsersTable(allUsers);
+                
+            } catch (error) {
+                console.error("Error loading users:", error);
+                errorDiv.textContent = 'Failed to load users: ' + error.message;
+                errorDiv.style.display = 'block';
+                usersTable.innerHTML = '<tr><td colspan="8" class="loading">Error loading users</td></tr>';
+            }
+        }
+
+        // Render users table
+        function renderUsersTable(users) {
+            const usersTable = document.getElementById('usersTable');
+            
+            if (users.length === 0) {
+                usersTable.innerHTML = '<tr><td colspan="8" class="loading">No users found</td></tr>';
+                return;
+            }
+            
+            usersTable.innerHTML = users.map(user => `
+                <tr>
+                    <td>${user.id}</td>
+                    <td>${user.username || 'N/A'}</td>
+                    <td>${user.email || 'N/A'}</td>
+                    <td>$${parseFloat(user.balance || 0).toFixed(2)}</td>
+                    <td>$${parseFloat(user.totalEarned || 0).toFixed(2)}</td>
+                    <td>${user.tasksCompleted || 0}</td>
+                    <td>${user.joinedDate || 'N/A'}</td>
+                    <td>
+                        <button class="btn btn-primary btn-sm" onclick="editUser('${user.id}')">
+                            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTMgMTcuMjVWMjFoMy43NUwxNy44MSA5Ljk0bC0zLjc1LTMuNzVMMyAxNy4yNXpNMjAuNzEgNy4wNGMuMzktLjM5LjM5LTEuMDIgMC0xLjQxbC0yLjM0LTIuMzRjLS4zOS0uMzktMS4wMi0uMzktMS40MSAwbC0xLjgzIDEuODMgMy43NSAzLjc1IDEuODMtMS44M3oiLz48L3N2Zz4=" class="btn-icon" alt="Edit">
+                            Edit
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Load tasks
+        async function loadTasks() {
+            const tasksTable = document.getElementById('tasksTable');
+            const errorDiv = document.getElementById('tasksError');
+            
+            try {
+                tasksTable.innerHTML = '<tr><td colspan="8" class="loading">Loading tasks...</td></tr>';
+                errorDiv.style.display = 'none';
+
+                const querySnapshot = await window.fbGetDocs(window.fbCollection(window.fbDb, "tasks"));
+                allTasks = [];
+                
+                querySnapshot.forEach((doc) => {
+                    const taskData = doc.data();
+                    taskData.id = doc.id;
+                    allTasks.push(taskData);
+                });
+
+                // Update dashboard stats
+                document.getElementById('activeTasks').textContent = allTasks.length;
+
+                // Render tasks table
+                renderTasksTable(allTasks);
+                
+            } catch (error) {
+                console.error("Error loading tasks:", error);
+                errorDiv.textContent = 'Failed to load tasks: ' + error.message;
+                errorDiv.style.display = 'block';
+                tasksTable.innerHTML = '<tr><td colspan="8" class="loading">Error loading tasks</td></tr>';
+            }
+        }
+
+        // Render tasks table
+        function renderTasksTable(tasks) {
+            const tasksTable = document.getElementById('tasksTable');
+            
+            if (tasks.length === 0) {
+                tasksTable.innerHTML = '<tr><td colspan="8" class="loading">No tasks found</td></tr>';
+                return;
+            }
+            
+            tasksTable.innerHTML = tasks.map(task => `
+                <tr>
+                    <td>${task.title || 'N/A'}</td>
+                    <td>${task.description || 'N/A'}</td>
+                    <td>${task.category || 'N/A'}</td>
+                    <td>$${parseFloat(task.reward || 0).toFixed(2)}</td>
+                    <td>${task.time || 'N/A'}</td>
+                    <td><a href="${task.url || '#'}" target="_blank">Link</a></td>
+                    <td><span class="status-badge status-active">Active</span></td>
+                    <td>
+                        <button class="btn btn-danger btn-sm" onclick="deleteTask('${task.id}')">
+                            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTYgMTloM0wyMCA1aC0zeiIvPjxwYXRoIGQ9Ik0xOSA0aC0zLjVsLTEtMWgtNWwtMSAxSDV2MmgxNFY0eiIvPjwvc3ZnPg==" class="btn-icon" alt="Delete">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Load activities
+        async function loadActivities() {
+            const activitiesTable = document.getElementById('activitiesTable');
+            const recentActivities = document.getElementById('recentActivities');
+            const errorDiv = document.getElementById('activitiesError');
+            
+            try {
+                activitiesTable.innerHTML = '<tr><td colspan="5" class="loading">Loading activities...</td></tr>';
+                recentActivities.innerHTML = '<tr><td colspan="5" class="loading">Loading activities...</td></tr>';
+                errorDiv.style.display = 'none';
+
+                const querySnapshot = await window.fbGetDocs(window.fbQuery(
+                    window.fbCollection(window.fbDb, "activities"), 
+                    window.fbOrderBy("timestamp", "desc")
+                ));
+                allActivities = [];
+                
+                querySnapshot.forEach((doc) => {
+                    const activityData = doc.data();
+                    activityData.id = doc.id;
+                    allActivities.push(activityData);
+                });
+
+                // Render activities table
+                renderActivitiesTable(allActivities, activitiesTable);
+                
+                // Render recent activities (first 5)
+                const recent = allActivities.slice(0, 5);
+                renderActivitiesTable(recent, recentActivities);
+                
+            } catch (error) {
+                console.error("Error loading activities:", error);
+                errorDiv.textContent = 'Failed to load activities: ' + error.message;
+                errorDiv.style.display = 'block';
+                activitiesTable.innerHTML = '<tr><td colspan="5" class="loading">Error loading activities</td></tr>';
+                recentActivities.innerHTML = '<tr><td colspan="5" class="loading">Error loading activities</td></tr>';
+            }
+        }
+
+        // Render activities table
+        function renderActivitiesTable(activities, tableElement) {
+            if (activities.length === 0) {
+                tableElement.innerHTML = '<tr><td colspan="5" class="loading">No activities found</td></tr>';
+                return;
+            }
+            
+            tableElement.innerHTML = activities.map(activity => `
+                <tr>
+                    <td>${activity.userId || 'N/A'}</td>
+                    <td>${activity.activity || 'N/A'}</td>
+                    <td>$${parseFloat(activity.reward || 0).toFixed(2)}</td>
+                    <td>${activity.timestamp ? new Date(activity.timestamp.seconds * 1000).toLocaleDateString() : 'N/A'}</td>
+                    <td><span class="status-badge status-completed">Completed</span></td>
+                </tr>
+            `).join('');
+        }
+
+        // Load withdrawals
+        async function loadWithdrawals() {
+            const withdrawalsTable = document.getElementById('withdrawalsTable');
+            const errorDiv = document.getElementById('withdrawalsError');
+            
+            try {
+                withdrawalsTable.innerHTML = '<tr><td colspan="7" class="loading">Loading withdrawals...</td></tr>';
+                errorDiv.style.display = 'none';
+
+                const querySnapshot = await window.fbGetDocs(window.fbCollection(window.fbDb, "withdrawals"));
+                allWithdrawals = [];
+                
+                querySnapshot.forEach((doc) => {
+                    const withdrawalData = doc.data();
+                    withdrawalData.id = doc.id;
+                    allWithdrawals.push(withdrawalData);
+                });
+
+                // Render withdrawals table
+                renderWithdrawalsTable(allWithdrawals);
+                
+            } catch (error) {
+                console.error("Error loading withdrawals:", error);
+                errorDiv.textContent = 'Failed to load withdrawals: ' + error.message;
+                errorDiv.style.display = 'block';
+                withdrawalsTable.innerHTML = '<tr><td colspan="7" class="loading">Error loading withdrawals</td></tr>';
+            }
+        }
+
+        // Render withdrawals table
+        function renderWithdrawalsTable(withdrawals) {
+            const withdrawalsTable = document.getElementById('withdrawalsTable');
+            
+            if (withdrawals.length === 0) {
+                withdrawalsTable.innerHTML = '<tr><td colspan="7" class="loading">No withdrawals found</td></tr>';
+                return;
+            }
+            
+            withdrawalsTable.innerHTML = withdrawals.map(withdrawal => `
+                <tr>
+                    <td>${withdrawal.userId || 'N/A'}</td>
+                    <td>$${parseFloat(withdrawal.amount || 0).toFixed(2)}</td>
+                    <td>${withdrawal.method || 'N/A'}</td>
+                    <td>${withdrawal.accountDetails || 'N/A'}</td>
+                    <td>${withdrawal.requestDate || 'N/A'}</td>
+                    <td><span class="status-badge status-pending">Pending</span></td>
+                    <td>
+                        <button class="btn btn-success btn-sm" onclick="approveWithdrawal('${withdrawal.id}')">
+                            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTkgMTYuMTdMNC44MyAxMmwtMS40MiAxLjQxTDkgMTkgMjEgN2wtMS40MS0xLjQxeiIvPjwvc3ZnPg==" class="btn-icon" alt="Approve">
+                            Approve
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="rejectWithdrawal('${withdrawal.id}')">
+                            <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzAwMDAwMCI+PHBhdGggZD0iTTE5IDYuNDFMMTcuNTkgNSAxMiAxMC41OSA2LjQxIDUgNSA2LjQxIDEwLjU5IDEyIDUgMTcuNTkgNi40MSAxOSAxMiAxMy40MSAxNy41OSAxOSAxOSAxNy41OSAxMy40MSAxMnoiLz48L3N2Zz4=" class="btn-icon" alt="Reject">
+                            Reject
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Add new task
+        async function addNewTask() {
+            const title = document.getElementById('taskTitle').value;
+            const description = document.getElementById('taskDescription').value;
+            const category = document.getElementById('taskCategory').value;
+            const reward = document.getElementById('taskReward').value;
+            const time = document.getElementById('taskTime').value;
+            const url = document.getElementById('taskUrl').value;
+            
+            const errorDiv = document.getElementById('addTaskError');
+            const successDiv = document.getElementById('addTaskSuccess');
+            
+            // Reset messages
+            errorDiv.style.display = 'none';
+            successDiv.style.display = 'none';
+            
+            // Validation
+            if (!title || !description || !category || !reward || !time || !url) {
+                errorDiv.textContent = 'Please fill in all required fields';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            try {
+                await window.fbAddDoc(window.fbCollection(window.fbDb, "tasks"), {
+                    title,
+                    description,
+                    category,
+                    reward: parseFloat(reward),
+                    time,
+                    url,
+                    status: 'active',
+                    createdAt: new Date()
+                });
+                
+                successDiv.textContent = 'Task added successfully!';
+                successDiv.style.display = 'block';
+                
+                // Clear form
+                document.getElementById('taskTitle').value = '';
+                document.getElementById('taskDescription').value = '';
+                document.getElementById('taskReward').value = '';
+                document.getElementById('taskTime').value = '';
+                document.getElementById('taskUrl').value = '';
+                
+                // Reload tasks
+                await loadTasks();
+                
+            } catch (error) {
+                console.error("Error adding task:", error);
+                errorDiv.textContent = 'Failed to add task: ' + error.message;
+                errorDiv.style.display = 'block';
+            }
+        }
+
+        // Delete task
+        async function deleteTask(taskId) {
+            if (!confirm('Are you sure you want to delete this task?')) return;
+            
+            try {
+                await window.fbDeleteDoc(window.fbDoc(window.fbDb, "tasks", taskId));
+                await loadTasks();
+            } catch (error) {
+                console.error("Error deleting task:", error);
+                alert('Failed to delete task: ' + error.message);
+            }
+        }
+
+        // Edit user
+        function editUser(userId) {
+            const user = allUsers.find(u => u.id === userId);
+            if (!user) return;
+            
+            currentEditingUserId = userId;
+            document.getElementById('editUsername').value = user.username || '';
+            document.getElementById('editEmail').value = user.email || '';
+            document.getElementById('editBalance').value = user.balance || 0;
+            document.getElementById('editTotalEarned').value = user.totalEarned || 0;
+            
+            document.getElementById('editUserError').style.display = 'none';
+            document.getElementById('editUserModal').style.display = 'flex';
+        }
+
+        // Save user changes
+        async function saveUserChanges() {
+            const username = document.getElementById('editUsername').value;
+            const email = document.getElementById('editEmail').value;
+            const balance = document.getElementById('editBalance').value;
+            const totalEarned = document.getElementById('editTotalEarned').value;
+            
+            const errorDiv = document.getElementById('editUserError');
+            
+            try {
+                await window.fbUpdateDoc(window.fbDoc(window.fbDb, "users", currentEditingUserId), {
+                    username,
+                    email,
+                    balance: parseFloat(balance),
+                    totalEarned: parseFloat(totalEarned)
+                });
+                
+                closeEditUserModal();
+                await loadUsers();
+                
+            } catch (error) {
+                console.error("Error updating user:", error);
+                errorDiv.textContent = 'Failed to update user: ' + error.message;
+                errorDiv.style.display = 'block';
+            }
+        }
+
+        // Close edit user modal
+        function closeEditUserModal() {
+            document.getElementById('editUserModal').style.display = 'none';
+            currentEditingUserId = null;
+        }
+
+        // Approve withdrawal
+        async function approveWithdrawal(withdrawalId) {
+            if (!confirm('Are you sure you want to approve this withdrawal?')) return;
+            
+            try {
+                await window.fbUpdateDoc(window.fbDoc(window.fbDb, "withdrawals", withdrawalId), {
+                    status: 'approved',
+                    processedAt: new Date()
+                });
+                
+                await loadWithdrawals();
+            } catch (error) {
+                console.error("Error approving withdrawal:", error);
+                alert('Failed to approve withdrawal: ' + error.message);
+            }
+        }
+
+        // Reject withdrawal
+        async function rejectWithdrawal(withdrawalId) {
+            if (!confirm('Are you sure you want to reject this withdrawal?')) return;
+            
+            try {
+                await window.fbUpdateDoc(window.fbDoc(window.fbDb, "withdrawals", withdrawalId), {
+                    status: 'rejected',
+                    processedAt: new Date()
+                });
+                
+                await loadWithdrawals();
+            } catch (error) {
+                console.error("Error rejecting withdrawal:", error);
+                alert('Failed to reject withdrawal: ' + error.message);
+            }
+        }
+
+        // Open add task modal
+        function openAddTaskModal() {
+            document.querySelector('.nav-item[data-tab="addTask"]').click();
+        }
+
+        // Search functionality
+        document.getElementById('userSearch').addEventListener('input', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            const filteredUsers = allUsers.filter(user => 
+                (user.username && user.username.toLowerCase().includes(searchTerm)) ||
+                (user.email && user.email.toLowerCase().includes(searchTerm))
+            );
+            renderUsersTable(filteredUsers);
+        });
+
+        document.getElementById('activitySearch').addEventListener('input', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            const filteredActivities = allActivities.filter(activity => 
+                (activity.userId && activity.userId.toLowerCase().includes(searchTerm)) ||
+                (activity.activity && activity.activity.toLowerCase().includes(searchTerm))
+            );
+            renderActivitiesTable(filteredActivities, document.getElementById('activitiesTable'));
+        });
+    </script>
+</body>
+</html>
